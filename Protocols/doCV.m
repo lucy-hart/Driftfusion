@@ -26,7 +26,7 @@ par = sol_ini.par;
 
 %% Set light intensity
 if light_intensity > 0
-    sol = lightonRs(sol_ini, light_intensity, -1, 0, 0, 10);
+    sol = lightonRs(sol_ini, light_intensity, -1, 0, 10);
 else
     sol = sol_ini;
 end
@@ -35,7 +35,7 @@ end
 % Trying to do this within the triangular wave function resulted in
 % convergence issues so safer to do this here.
 if V0 ~= par.V_fun_arg(1)
-    sol = genVappStructs(sol, V0, 0);
+    sol = genVappStructs(sol, V0);
 end
 
 %% Calculate tmax from scan rate and absolute change in voltage, deltaV

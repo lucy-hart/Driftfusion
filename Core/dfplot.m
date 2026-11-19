@@ -73,14 +73,14 @@ classdef dfplot
             % Currents as a function of time
             % SOL = solution structure
             % XPOS = the readout position
-            [~,t,~,~,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,t,~,~,~,~,~,~,~] = dfana.splitsol(sol);
 
             [J, j, xmesh] = dfana.calcJ(sol);
             ppos = getpointpos(xpos, xmesh);
 
             figure(2);
-            plot(t, J.n(:, ppos),t, J.p(:, ppos),t, J.a(:, ppos),t, J.c(:, ppos), t, J.disp(:,ppos), t, J.tot(:, ppos));
-            legend('Jn', 'Jp', 'Ja', 'Jc', 'Jdisp', 'Jtotal')
+            plot(t, J.n(:, ppos),t, J.p(:, ppos),t, t, J.disp(:,ppos), t, J.tot(:, ppos));
+            legend('Jn', 'Jp', 'Jdisp', 'Jtotal')
             xlabel('time [s]');
             ylabel('J [A cm^{-2}]');
             set(legend,'FontSize',16);
@@ -94,12 +94,12 @@ classdef dfplot
             % TARR = An array containing the times that you wish to plot
             % XRANGE = 2 element array with [XMIN, XMAX]
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             [J, j, x] = dfana.calcJ(sol);
 
             figure('Name', 'Jx');
-            dfplot.x2d(sol, x, {J.n, J.p, J.a, J.c, J.disp, J.tot},...
-                {'Jn', 'Jp', 'Ja', 'Jc', 'Jdisp', 'Jtot'}, {'-','-','-','-','-','-'},...
+            dfplot.x2d(sol, x, {J.n, J.p, J.disp, J.tot},...
+                {'Jn', 'Jp', 'Jdisp', 'Jtot'}, {'-','-','-','-'},...
                 'Current density [Acm-2]', tarr, xrange, 0, 0);
         end
 
@@ -110,12 +110,12 @@ classdef dfplot
             % TARR = An array containing the times that you wish to plot
             % XRANGE = 2 element array with [XMIN, XMAX]
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-            [J, j, x] = dfana.calcJ(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
+            [~, j, ~] = dfana.calcJ(sol);
 
             figure('Name', 'jx');
-            dfplot.x2d(sol, par.x_sub, {j.n, j.p, j.a, j.c, j.disp}, {'jn', 'jp', 'ja', 'jc', 'jdisp'},...
-                {'-','-','-','-','-'}, 'Flux [cm-2 s-1]', tarr, xrange, 0, 0);
+            dfplot.x2d(sol, par.x_sub, {j.n, j.p, j.disp}, {'jn', 'jp', 'jdisp'},...
+                {'-','-','-'}, 'Flux [cm-2 s-1]', tarr, xrange, 0, 0);
         end
 
         function JV(JV, option)
@@ -156,18 +156,17 @@ classdef dfplot
         function Jddx(varargin)
             % drift and diffusion currents as a function of position
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             [Jdd, ~, x] = dfana.calcJdd(sol);
 
             figure(301);
-            dfplot.x2d(sol, x, {Jdd.ndiff, Jdd.ndrift, Jdd.pdiff, Jdd.pdrift,...
-                Jdd.adiff, Jdd.adrift, Jdd.cdiff, Jdd.cdrift},...
-                {'Jn,diff', 'Jn,drift', 'Jp,diff', 'Jp,drift', 'Ja,diff', 'Ja,drift', 'Jc,diff', 'Jc,drift'},...
-                {'-','-','-','-','-','-','-','-'},'Current density [Acm-2]', tarr, xrange, 0, 0);
+            dfplot.x2d(sol, x, {Jdd.ndiff, Jdd.ndrift, Jdd.pdiff, Jdd.pdrift,},...
+                {'Jn,diff', 'Jn,drift', 'Jp,diff', 'Jp,drift'},...
+                {'-','-','-','-'},'Current density [Acm-2]', tarr, xrange, 0, 0);
         end
 
         function Voct(sol)
-            [~,t,~,~,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,t,~,~,~,~,~,~,~] = dfana.splitsol(sol);
             Voc = dfana.calcDeltaQFL(sol);
             figure(6)
             plot(t, Voc)
@@ -176,7 +175,7 @@ classdef dfplot
         end
 
         function PLt(sol)
-            [~,t,~,~,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,t,~,~,~,~,~,~,~] = dfana.splitsol(sol);
             PL = dfana.calcPLt(sol);
             figure(7)
             plot(t, PL)
@@ -185,7 +184,7 @@ classdef dfplot
         end
 
         function Vappt(sol)
-            [~,t,~,~,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,t,~,~,~,~,~,~,~] = dfana.splitsol(sol);
             % Difference in potential between the left and right boundary
             Vapp = dfana.calcVapp(sol);
 
@@ -204,7 +203,7 @@ classdef dfplot
             Vapp = dfana.calcVapp(sol);
 
             figure(9)
-            plot(Vapp, J.n(:, ppos),Vapp, J.p(:, ppos),Vapp, J.a(:, ppos),Vapp, J.disp(:,ppos), Vapp, J.tot(:, ppos));
+            plot(Vapp, J.n(:, ppos),Vapp, J.p(:, ppos),Vapp, J.disp(:,ppos), Vapp, J.tot(:, ppos));
             legend('Jn', 'Jp', 'Ja', 'Jdisp', 'Jtotal')
             xlabel('Applied Voltage, Vapp [V]');
             ylabel('Current Density, J [A cm^{-2}]');
@@ -302,71 +301,53 @@ classdef dfplot
         function Vx(varargin)
             % Electrostatic potential as a function of position
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
-            figure(12);
+            figure('Name', 'Vx');
             dfplot.x2d(sol, x, {V},{'V'},{'-'},'Electrostatic potential [V]', tarr, xrange, 0, 0);
         end
 
         function Fx(varargin)
             % Electrostatic potential as a function of position
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
             F = dfana.calcF(sol, "whole");
 
-            figure(12);
+            figure('Name', 'Fx');
             dfplot.x2d(sol, x, {F},{'F'},{'-'},'Electric field [Vcm-1]', tarr, xrange, 0, 0);
         end
 
+        function Gex(varargin)
+            % Electrostatic potential as a function of position
+            [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
+            [~,~,x,~,~,~,~,~,~] = dfana.splitsol(sol);
+
+            Gex = dfana.calcGex(sol, "whole");
+
+            figure('Name', 'Gex');
+            dfplot.x2d(sol, x, {Gex},{'Gex'},{'-'},'Exciton Splitting Rate [s-1]', tarr, xrange, 0, 0);
+        end
         function npx(varargin)
             % Carrier densities as a function of position
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,ex,V] = dfana.splitsol(sol);
 
             figure('Name', 'npx');
-            dfplot.x2d(sol, x, {n, p}, {'n', 'p'}, {'-','-'},'Carrier density [cm-3]', tarr, xrange, 0, 1)
-        end
-
-        function nspsx(varargin)
-            % Carrier densities as a function of position
-            [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-            [~, ns, ps, ~, ~] = dfana.calcr(sol, "sub");
-
-            figure(131);
-            dfplot.x2d(sol, x, {n, p}, {'n', 'p'}, {'-','-'},...
-                'Carrier density [cm-3]', tarr, xrange, 0, 1)
-            hold on
-            dfplot.x2d(sol, par.x_sub, {ns, ps}, {'ns', 'ps'}, {'-.','-.'},...
-                'Carrier density [cm-3]', tarr, xrange, 0, 1)
-        end
-
-        function acx(varargin)
-            % Ionic carrier densities as a function of position
-            [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-
-            Nani = repmat(dev.Nani, length(t), 1);
-            Ncat = repmat(dev.Ncat, length(t), 1);
-
-            figure('Name', 'acx')
-            dfplot.x2d(sol, x, {a,c,Ncat,Nani},{'anion','cation','static cation','static anion'}, {'-','-','--','-.'},...
-                'Ionic carrier density [cm-3]', tarr, xrange, 0, 0);
+            dfplot.x2d(sol, x, {n, p, ex}, {'n', 'p', 'ex'}, {'-','-','-'},'Carrier density [cm-3]', tarr, xrange, 0, 1)
         end
 
         function gx(varargin)
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             [g1, g2, g] = dfana.calcg(sol);
 
-            figure(15)
+            figure('Name', 'npx')
             dfplot.x2d(sol, par.x_sub, {g1, g2, g}, {'g1', 'g2', 'g total'},...
                 {'-','-','-'}, 'Generation rate [cm-3s-1]', tarr, xrange, 0, 0);
         end
 
         function gxt(sol)
-            % Carrier densities as a function of position
             par = sol.par;
             [~,t,~,~,~,~,~,~,~,~] = dfana.splitsol(sol);
             [~, ~, g] = dfana.calcg(sol);
@@ -382,19 +363,19 @@ classdef dfplot
         function rx(varargin)
             % Recombination rates as a function of position
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             x_sub = par.x_sub;
             r = dfana.calcr(sol, "sub");
 
             figure('Name', 'rx')
-            dfplot.x2d(sol, x_sub, {r.btb, r.srh, r.vsr, r.vsr2, r.tot},{'rbtb', 'rsrh', 'rvsr', 'rvsr2', 'rtot'},...
-                {'-','-','-','-', '-'}, 'Recombination rate [cm-3s-1]', tarr, xrange, 0, 0);
+            dfplot.x2d(sol, x_sub, {r.btb, r.srh, r.vsr, r.tot},{'rbtb', 'rsrh', 'rvsr', 'rtot'},...
+                {'-','-','-','-'}, 'Recombination rate [cm-3s-1]', tarr, xrange, 0, 0);
         end
 
         function rsrhx(varargin)
             % Recombination rates as a function of position
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             x = par.x_sub;
             r = dfana.calcr(sol, "sub");
 
@@ -406,7 +387,7 @@ classdef dfplot
         function rvsrx(varargin)
             % Recombination rates as a function of position
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             x_sub = par.x_sub;
             r = dfana.calcr(sol, "sub");
 
@@ -485,7 +466,7 @@ classdef dfplot
         function Ft(sol, xpos)
             % Absolute field strength F as a function of time at point
             % position XPOS
-            [~,t,xmesh,~,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,t,xmesh,~,~,~,~,~,~] = dfana.splitsol(sol);
             ppos = getpointpos(xpos, xmesh);
 
             F = dfana.calcF(sol, "whole");
@@ -499,7 +480,7 @@ classdef dfplot
         function sigmat(sol)
             % Plot the integrated space charge density [cm-2] as a function of time
             sigma = dfana.calcsigma(sol);
-            [~,t,~,~,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,t,~,~,~,~,~,~,~] = dfana.splitsol(sol);
             figure(15)
             plot(t, sigma)
             xlabel('Time [s]')
@@ -508,7 +489,7 @@ classdef dfplot
 
         function Qt(sol, x1, x2)
             % Plot the integrated space charge density in Coulombs [Ccm-2] as a function of time
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
             p1 = find(x<=x1);
             p1 = p1(end);
@@ -527,7 +508,7 @@ classdef dfplot
 
         function QVapp(sol, x1, x2)
             % Integrated charge density as a function of applied voltage
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
             p1 = find(x<=x1);
             p1 = p1(end);
@@ -551,7 +532,7 @@ classdef dfplot
             % Volumetric charge density (rho) as a funciton of position
             % A time array can be used as a second input argument
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             rho = dfana.calcrho(sol, "whole");
 
             figure(19)
@@ -562,7 +543,7 @@ classdef dfplot
             % The change in volumetric charge density (rho) as a funciton of position
             % A time array can be used as a second input argument
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             rho = dfana.calcrho(sol, "whole");
             deltarho = rho - rho(1,:);
 
@@ -575,7 +556,7 @@ classdef dfplot
             % Volumetric charge density (rho), Field and potential as a funciton of position
             % A time array can be used as a second input argument
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
             rho = dfana.calcrho(sol, "whole");
             F = dfana.calcF(sol, "whole");
@@ -596,7 +577,7 @@ classdef dfplot
             % Volumetric charge density (rho), Field and potential as a funciton of position
             % A time array can be used as a second input argument
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
             rho = dfana.calcrho(sol, "whole");
 
@@ -614,7 +595,7 @@ classdef dfplot
             % TARR = An array containing the times that you wish to plot
             % XRANGE = 2 element array with [xmin, xmax]
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             [Ecb, Evb, Efn, Efp] = dfana.calcEnergies(sol);
 
             figure('Name', 'ELx');
@@ -628,7 +609,7 @@ classdef dfplot
             % TARR = An array containing the times that you wish to plot
             % XRANGE = 2 element array with [xmin, xmax]
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             Ecb = repmat(dev.Phi_EA, length(t), 1); 
             Evb = repmat(dev.Phi_IP, length(t), 1);
             EF0 = repmat(dev.EF0_zerointerface, length(t), 1);
@@ -644,88 +625,19 @@ classdef dfplot
             % TARR = An array containing the times that you wish to plot
             % XRANGE = 2 element array with [xmin, xmax]
             [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,ex,V] = dfana.splitsol(sol);
             [Ecb, Evb, Efn, Efp] = dfana.calcEnergies(sol);
 
             figure('Name', 'ELnpx')
-            subplot(2,1,1);
+            subplot(3,1,1);
             dfplot.x2d(sol, x, {Efn, Efp, Ecb, Evb}, {'E_{fn}', 'E_{fp}', 'E_{CB}', 'E_{VB}'},...
                 {'--', '--', '-', '-'}, 'Energy [eV]', tarr, xrange, 0, 0);
 
-            subplot(2,1,2);
-            dfplot.x2d(sol, x, {n, p}, {'n', 'p'}, {'-', '-'}, 'El carrier density [cm-3]', tarr, xrange, 0, 1);
-        end
-
-        function ELxnpxacx(varargin)
-            % Energy Level diagram, and charge densities plotter
-            % SOL = the solution structure
-            % TARR = An array containing the times that you wish to plot
-            % XRANGE = 2 element array with [xmin, xmax]
-            [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-            [Ecb, Evb, Efn, Efp] = dfana.calcEnergies(sol);
-            NA = repmat(dev.NA, length(t), 1);
-            ND = repmat(dev.ND, length(t), 1);
-
-            Nani = repmat(dev.Nani, length(t), 1);
-            Ncat = repmat(dev.Ncat, length(t), 1);
-
-            figure('Name', 'ELxnpxacx');
-            subplot(3,1,1);
-            dfplot.x2d(sol, x, {Efn, Efp, Ecb, Evb}, {'E_{fn}', 'E_{fp}', 'E_{CB}', 'E_{VB}'}, {'--', '--', '-', '-'}, 'Energy [eV]', tarr, xrange, 0, 0)
-
             subplot(3,1,2);
-            dfplot.x2d(sol, x, {n, p}, {'electrons, \it{n}', 'holes, \it{p}'}, {'-', '-'}, 'Density [cm-3]', tarr, xrange, 0, 1)
+            dfplot.x2d(sol, x, {n, p}, {'n', 'p'}, {'-', '-'}, 'El carrier density [cm-3]', tarr, xrange, 0, 1);
 
             subplot(3,1,3);
-            dfplot.x2d(sol, x, {a,c,Ncat,Nani},{'anion','cation','static cation','static anion'}, {'-','-','--','-.'},...
-                'Density [cm-3]', tarr, xrange, 0, 0);
-        end
-
-        function Vxacx(varargin)
-            % Potential and ionic charges as a function of position
-            [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-            Nani = repmat(dev.Nani, length(t), 1);
-            Ncat = repmat(dev.Ncat, length(t), 1);
-
-            figure('Name', 'Vxacx')
-            subplot(2,1,1);
-            dfplot.x2d(sol, x, {V}, {'V'},...
-                {'-'}, 'Electro. potential [V]', tarr, xrange, 0, 0);
-
-            subplot(2,1,2);
-            dfplot.x2d(sol, x, {a,c,Ncat,Nani},{'anion','cation','static cation','static anion'}, {'-','-','--','-.'},...
-                'Ionic carrier density [cm-3]', tarr, xrange, 0, 0);
-        end
-
-        function Vionxacx(varargin)
-            % Electrostatic potential as a function of position
-            [sol, tarr, pointtype, xrange] = dfplot.sortarg(varargin);
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-            Vion = dfana.calcVion(sol);
-            Vel = V - Vion;
-
-            figure('Name', 'Vionxacx')
-            subplot(2,1,1);
-            dfplot.x2d(sol, x, {V, Vion, Vel}, {'V', 'Vion', 'Vel'},...
-                {'--', '.', '-'}, 'Electro. potential [V]', tarr, xrange, 0, 0);
-
-            subplot(2,1,2);
-            dfplot.x2d(sol, x, {a, c}, {'a', 'c'},...
-                {'-', '-'}, 'Ionic carrier density [cm-3]', tarr, xrange , 0, 0);
-        end
-
-        function Fiont(sol, xpos)
-            % Field contribution from ionic charge FION as a function of time at position XPOS
-            [~,t,xmesh,~,~,~,~,~,~,~] = dfana.splitsol(sol);
-            ppos = getpointpos(xpos, xmesh);
-            Fion = dfana.calcFion(sol);
-
-            figure(26)
-            plot(t, Fion(:,ppos))
-            xlabel('Time')
-            ylabel('Ion field [Vcm-1]')
+            dfplot.x2d(sol, x, {ex}, {'ex'}, {'-'}, 'Exciton density [cm-3]', tarr, xrange, 0, 0);
         end
 
         function rec_zone(sol)

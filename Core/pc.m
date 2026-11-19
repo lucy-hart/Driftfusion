@@ -51,7 +51,7 @@ classdef pc
         % The names here do not influence the electrical properties of the
         % device. See INDEX OF REFRACTION LIBRARY for choices- names must be entered
         % exactly as given in the column headings with the '_n', '_k' omitted
-        material = {'MAPICl'}
+        material = {'Y6'}
         layer_colour = [1,1,1;1,1,1;1,1,1;1,1,1;1,1,1;1,1,1];
         % Define spatial cordinate system- typically this will be kept at
         % 0 for most applications
@@ -78,7 +78,6 @@ classdef pc
 
         %% GENERAL CONTROL PARAMETERS
         mobset = 1;                         % Switch on/off electron hole mobility- MUST BE SET TO ZERO FOR INITIAL SOLUTION
-        mobseti = 1;                        % Switch on/off ionic carrier mobility- MUST BE SET TO ZERO FOR INITIAL SOLUTION
         SRHset = 1;                         % Switch on/off SRH recombination - recommend setting to zero for initial solution
         radset = 1;                         % Switch on/off band-to-band recombination
         N_max_variables = 5;                % Total number of allowable variables in this version of Driftfusion
@@ -99,7 +98,7 @@ classdef pc
         light_source1 = 'AM15';
         light_source2 = 'laser';
         laser_lambda1 = 0;
-        laser_lambda2 = 638;
+        laser_lambda2 = 532;
         g1_fun_type = 'constant'
         g2_fun_type = 'constant'
         g1_fun_arg = 0;
@@ -127,7 +126,6 @@ classdef pc
         % and define the variables PT and NT in the expression:
         % U = (np-ni^2)/(taun(p+pt) +taup(n+nt))
         Et =[-0.5];
-        Et2 =[-0.5];
         ni_eff = 0;     % Effective intrinsic carrier density used for surface recombination equivalence
         
         %% Electrode Fermi energies [eV]
@@ -138,41 +136,25 @@ classdef pc
         Phi_right = -0.4;
 
         %% Effective Density Of States (eDOS) [cm-3]
-        Nc = [1e19];
-        Nv = [1e19];
-        % PEDOT eDOS: https://aip.scitation.org/doi/10.1063/1.4824104
-        % MAPI eDOS: F. Brivio, K. T. Butler, A. Walsh and M. van Schilfgaarde, Phys. Rev. B, 2014, 89, 155204.
-        % PCBM eDOS:
-        
-        %% Mobile ions        
-        N_ionic_species = 1;        
-        Nani = [1e19];                  % Mobile ion defect density [cm-3] - A. Walsh et al. Angewandte Chemie, 2015, 127, 1811.
-        Ncat = [1e19];                  % Mobile ion defect density [cm-3] - A. Walsh et al. Angewandte Chemie, 2015, 127, 1811.
-        z_c = 1;                        % Integer charge state for cations
-        z_a = -1;                       % Integer charge state for anions
-        % Limits the density of ions - Approximate density of iodide sites [cm-3]
-        a_max = [1.21e22];                 % P. Calado thesis
-        c_max = [1.21e22];
-        
-        K_a = 1;                    % Coefficients to easily accelerate ions
-        K_c = 1;                   % Coefficients to easily accelerate ions
+        Nc = [1e20];
+        Nv = [1e20];      
         
         %% Mobilities   [cm2V-1s-1]
-        mu_n = [1];         % electron mobility
-        mu_p = [1];         % hole mobility
-        mu_c = [1e-10];
-        mu_a = [1e-12]; 
-        % PTPD h+ mobility: https://pubs.rsc.org/en/content/articlehtml/2014/ra/c4ra05564k
-        % PEDOT mu_n = 0.01 cm2V-1s-1 https://aip.scitation.org/doi/10.1063/1.4824104
-        % TiO2 mu_n = 0.09 cm2V-1s-1 Bak2008
-        % Spiro mu_p = 0.02 cm2V-1s-1 Hawash2018
+        mu_n = [1e-4];         % electron mobility
+        mu_p = [1e-4];         % hole mobility
+        L_ex = [1e-7];         %Exciton diffusion length
         %% Relative dielectric constants
-        epp = [10];
+        epp = [3.5];
         epp_factor = 1e6;    % a factor required to a prevent singular matrix- still under investigation
         %% Recombination
         % Radiative recombination, r_rad = k(np - ni^2)
         % [cm3 s-1] Radiative Recombination coefficient
-        B = [3.6e-12];
+        B = [5e-12];
+        kex = [1e9];
+        ksep0 = [1e6];
+        gamma = [7e-6];
+        krec_CT = [1e8];
+        ksep_CT = [1e9];
 
         %% SRH time constants for each layer [s]
         taun = [1e6];           % [s] SRH time constant for electrons
@@ -201,11 +183,6 @@ classdef pc
         %% Series resistance
         Rs = 0;
         Rs_initial = 0;         % Switch to allow linear ramp of Rs on first application
-
-        %% Defect recombination rate coefficient
-        % Currently not used
-        k_defect_p = 0;
-        k_defect_n = 0; 
 
         %% Dynamically created variables
         genspace = [];
@@ -249,7 +226,7 @@ classdef pc
         dIPdx
         dNcdx
         dNvdx
-        gamma
+        gamma_BM
         int_switch
         Dn
         Eg
@@ -257,21 +234,18 @@ classdef pc
         NA
         ND
         Vbi
+        mu_ex
         n0
         n0_l
         n0_r
         ni
         nt              % Density of CB electrons when Fermi level at trap state energy
-%         nt2
-        nt_inter
         p0
         pcum
         pcum0           % Includes first entry as zero
         p0_l
         p0_r
         pt              % Density of VB holes when Fermi level at trap state energy
-%         pt2
-        pt_inter
         wn
         wp
         wscr            % Space charge region width
@@ -313,24 +287,6 @@ classdef pc
                     error(msg);
                 end
             end
-
-            % Warn if a_max is set to zero in any layers - leads to
-            % infinite diffusion rate
-            for i = 1:length(par.a_max)
-                if par.a_max(i) <= 0
-                    msg = 'Maximum cation density (a_max) cannot have zero or negative entries- choose a low value rather than zero e.g. 1';
-                    error(msg);
-                end
-            end
-
-            % Warn if c_max is set to zero in any layers - leads to
-            % infinite diffusion rate
-            for i = 1:length(par.c_max)
-                if par.c_max(i) <= 0
-                    msg = 'Maximum cation density (c_max) cannot have zero or negative entries- choose a low value rather than zero e.g. 1';
-                    error(msg);
-                end
-            end
             
             % Warn if electrode workfunctions are outside of boundary layer
             % bandgap
@@ -362,8 +318,8 @@ classdef pc
             elseif length(par.mu_p) ~= length(par.d)
                 msg = 'Hole mobility array (mu_n) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
                 error(msg);
-            elseif length(par.mu_a) ~= length(par.d)
-                msg = 'Ion mobility array (mu_p) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
+            elseif length(par.L_ex) ~= length(par.d)
+                msg = 'Exciton mobility array (mu_ex) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
                 error(msg);
             elseif length(par.NA) ~= length(par.d)
                 msg = 'Acceptor density array (NA) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
@@ -376,12 +332,6 @@ classdef pc
                 error(msg);
             elseif length(par.Nv) ~= length(par.d)
                 msg = 'Effective density of states array (Nv) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
-                error(msg);
-            elseif length(par.Nani) ~= length(par.d)
-                msg = 'Background ion density (Nani) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
-                error(msg);
-            elseif length(par.a_max) ~= length(par.d)
-                msg = 'Ion density of states array (a_max) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
                 error(msg);
             elseif length(par.epp) ~= length(par.d)
                 msg = 'Relative dielectric constant array (epp) does not have the correct number of elements. Property arrays must have the same number of elements as the thickness array (d), except SRH properties for interfaces which should have length(d)-1 elements.';
@@ -543,7 +493,7 @@ classdef pc
             end
         end
 
-        function value = get.gamma(par)
+        function value = get.gamma_BM(par)
             switch par.prob_distro_function
                 case 'Boltz'
                     value = 0;
@@ -587,6 +537,11 @@ classdef pc
         %% Band gap energies    [eV]
         function value = get.Eg(par)
             value = par.Phi_EA - par.Phi_IP;
+        end
+
+        %% Exciton diffusion coefficient [cm2/s-1]
+        function value = get.mu_ex(par)
+                value = par.L_ex.^2.*par.kex;
         end
 
         %% Built-in voltage Vbi based on difference in boundary workfunctions
@@ -657,14 +612,6 @@ classdef pc
             value = distro_fun.pfun(par.Nv, par.Phi_IP, par.Et, par);
         end
 
-%         function value = get.nt2(par)
-%             value = distro_fun.nfun(par.Nc, par.Phi_EA, par.Et2, par);
-%         end
-%         
-%         function value = get.pt2(par)
-%             value = distro_fun.pfun(par.Nv, par.Phi_IP, par.Et2, par);
-%         end
-%         
         %% Thickness and point arrays
         function value = get.dcum(par)
             value = cumsum(par.dcell);

@@ -19,13 +19,9 @@ switch meshoption
 end
 
 % Constant properties
-dev.mu_c = build_property(par.mu_c, xmesh, par, 'constant', 0);
-dev.mu_a = build_property(par.mu_a, xmesh, par, 'constant', 0);
-
+dev.mu_ex = build_property(par.mu_ex, xmesh, par, 'constant', 0);
 dev.sn = build_property(par.sn, xmesh, par, 'constant', 1);
 dev.sp = build_property(par.sp, xmesh, par, 'constant', 1);
-dev.sn2 = build_property(par.sn2, xmesh, par, 'constant', 1);
-dev.sp2 = build_property(par.sp2, xmesh, par, 'constant', 1);
 dev.mu_n = build_property(par.mu_n, xmesh, par, 'constant', 0);
 dev.mu_p = build_property(par.mu_p, xmesh, par, 'constant', 0);
     
@@ -40,14 +36,13 @@ dev.Nc = build_property(par.Nc, xmesh, par, 'exp_graded', 0);
 dev.Nv = build_property(par.Nv, xmesh, par, 'exp_graded', 0);
 dev.n0 = build_property(par.n0, xmesh, par, 'exp_graded', 0);
 dev.p0 = build_property(par.p0, xmesh, par, 'exp_graded', 0);
-dev.Nani = build_property(par.Nani, xmesh, par, 'exp_graded', 0);
-dev.Ncat = build_property(par.Ncat, xmesh, par, 'exp_graded', 0);
-dev.a_max = build_property(par.a_max, xmesh, par, 'exp_graded', 0);
-dev.c_max = build_property(par.c_max, xmesh, par, 'exp_graded', 0);
 
 % Properties that are zeroed in the interfaces
 dev.g0 = build_property(par.g0, xmesh, par, 'zeroed', 0);
 dev.B = build_property(par.B, xmesh, par, 'zeroed', 0);
+dev.ksep0 = build_property(par.ksep0, xmesh, par, 'zeroed', 0);
+dev.gamma = build_property(par.gamma, xmesh, par, 'zeroed', 0);
+dev.kex = build_property(par.kex, xmesh, par, 'constant', 0);
 dev.NA = build_property(par.NA, xmesh, par, 'exp_graded', 0);
 dev.ND = build_property(par.ND, xmesh, par, 'exp_graded', 0);
 
@@ -60,8 +55,6 @@ dev.gradNv = build_property(par.Nv, xmesh, par, 'exp_graded', 1);
 % Surface recombination velocity equivalence schemes
 dev.taun_vsr = build_property(par.taun, xmesh, par, 'taun_vsr', 0);
 dev.taup_vsr = build_property(par.taup, xmesh, par, 'taup_vsr', 0);
-dev.taun_vsr2 = build_property(par.taun, xmesh, par, 'taun_vsr2', 0);
-dev.taup_vsr2 = build_property(par.taup, xmesh, par, 'taup_vsr2', 0);
 dev.alpha0 = build_property(0, xmesh, par, 'alpha0', 1);
 dev.beta0 = build_property(0, xmesh, par, 'beta0', 1);
 dev.alpha0_xn = build_property(0, xmesh, par, 'alpha0_xn', 1);
@@ -75,10 +68,8 @@ dev.int_switch = build_property(0, xmesh, par, 'int_switch', 1);
 dev.bulk_switch = abs(dev.int_switch-1);
 if par.vsr_mode == 1
     dev.vsr_zone = build_property(0, xmesh, par, 'vsr_zone', 1);
-    dev.vsr_zone_2 = build_property(0, xmesh, par, 'vsr_zone_2', 1);
     dev.srh_zone = dev.bulk_switch;
-    dev.Field_switch = dev.bulk_switch;
-    
+    dev.Field_switch = dev.bulk_switch;   
     dev.taun = build_property(par.taun, xmesh, par, 'constant', 0);
     dev.taup = build_property(par.taup, xmesh, par, 'constant', 0);
     dev.NA = build_property(par.NA, xmesh, par, 'zeroed', 0);
@@ -87,17 +78,10 @@ if par.vsr_mode == 1
     dev.ni = build_property(par.ni, xmesh, par, 'constant', 0);
     dev.nt = build_property(par.nt, xmesh, par, 'constant', 0);
     dev.pt = build_property(par.pt, xmesh, par, 'constant', 0);
-    dev.nt1 = build_property(0, xmesh, par, 'nt1', 1);
-    dev.pt1 = build_property(0, xmesh, par, 'pt1', 1);
-    dev.nt2 = build_property(0, xmesh, par, 'nt2', 1);
-    dev.pt2 = build_property(0, xmesh, par, 'pt2', 1);
-    dev.nipi = build_property(0, xmesh, par, 'nipi', 1);
-    dev.nipi2 = build_property(0, xmesh, par, 'nipi2', 1);
 else 
     dev.vsr_zone = zeros(1, length(xmesh));
     dev.srh_zone = ones(1, length(xmesh));
-    dev.Field_switch = ones(1, length(xmesh));
-    
+    dev.Field_switch = ones(1, length(xmesh));    
     dev.taun = build_property(par.taun, xmesh, par, 'constant', 0);
     dev.taup = build_property(par.taup, xmesh, par, 'constant', 0);
     dev.NA = build_property(par.NA, xmesh, par, 'exp_graded', 0);
@@ -114,10 +98,6 @@ dev.xprime_n = build_property(par.xx, xmesh, par, 'xprime_n', 1);
 dev.xprime_p = build_property(par.xx, xmesh, par, 'xprime_p', 1);
 dev.sign_xn = build_property(par.xx, xmesh, par, 'sign_xn', 1);
 dev.sign_xp = build_property(par.xx, xmesh, par, 'sign_xp', 1);
-dev.xprime_n2 = build_property(par.xx, xmesh, par, 'xprime_n2', 1);
-dev.xprime_p2 = build_property(par.xx, xmesh, par, 'xprime_p2', 1);
-dev.sign_xn2 = build_property(par.xx, xmesh, par, 'sign_xn2', 1);
-dev.sign_xp2 = build_property(par.xx, xmesh, par, 'sign_xp2', 1);
 
 
 end

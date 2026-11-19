@@ -1,4 +1,4 @@
-function VappSol = genVappStructs(solini, Vapp_arr, mobseti)
+function VappSol = genVappStructs(solini, Vapp_arr)
 % Obtain steady-state solutions for applied voltages defined by VAPP_ARR
 % solstruct should be a stablised solution
 % If MOBSETI = 1 ions are accelerated to obtain steady state
@@ -28,27 +28,6 @@ for i = 1:length(Vapp_arr)-1
     disp([mfilename ' - applied voltage ' num2str(Vapp_arr(i+1))])
     name = matlab.lang.makeValidName([inputname(1) '_Vapp_' num2str(Vapp_arr(i+1))]);
 
-    if mobseti
-        % Take ratio of electron and ion mobilities in the active layer
-        rat_anion = par.mu_n(par.active_layer)/par.mu_a(par.active_layer);
-        rat_cation = par.mu_n(par.active_layer)/par.mu_c(par.active_layer);
-
-        % If the ratio is infinity (ion mobility set to zero) then set the ratio to
-        % zero instead
-        if isnan(rat_anion) || isinf(rat_anion)
-            rat_anion = 0;
-        end
-
-        if isnan(rat_cation) || isinf(rat_cation)
-            rat_cation = 0;
-        end
-        par.mobseti = 1;           % Ions are accelerated to reach equilibrium
-        par.K_a = rat_anion;
-        par.K_c = rat_cation;
-    else
-        par.mobseti = 0;
-    end
-
     par.tmesh_type = 1;
     par.t0 = 0;
     par.tmax = 1e-2;
@@ -76,13 +55,6 @@ for i = 1:length(Vapp_arr)-1
 
         all_stable = verifyStabilization(sol.u, sol.t, 0.7);
     end
-
-    % reset ion coeffs before storing
-    if mobseti
-        sol.par.K_a = par_original.K_a;
-        sol.par.K_c = par_original.K_c;
-    end
-    sol.par.mobseti = par_original.mobseti;
 
     % if there's only one solution then duplicate sol structure
     if length(Vapp_arr)-1 == 1

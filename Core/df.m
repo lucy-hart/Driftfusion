@@ -15,8 +15,8 @@ function solstruct = df(varargin)
 % V = u(1) = electrostatic potential
 % n = u(2) = electron density
 % p = u(3) = holes density
-% c = u(4) = cation density (optional)
-% a = u(5) = anion density (optional)
+% c = u(4) = exciton density 
+% a = u(5) = CT density (maybe)
 %
 %% Start code
 %% Deal with input arguments
@@ -74,20 +74,16 @@ e = par.e;
 epp0 = par.epp0;
 
 %% Device parameters
-N_ionic_species = par.N_ionic_species;  % Number of ionic species in this solution
-N_variables = par.N_ionic_species + 3;  % Number of variables in this solution (+3 for V, n, and p)
+N_variables = 4;  % Number of variables in this solution (+3 for V, n, and p)
 N_max_variables = par.N_max_variables;  % Maximum number of variables in this version
 
 device = par.dev_sub;
 T = par.T;
 mu_n = device.mu_n;         % Electron mobility
 mu_p = device.mu_p;         % Hole mobility
-mu_c = device.mu_c;         % Cation mobility
-mu_a = device.mu_a;         % Anion mobility
+mu_ex = device.mu_ex;       % Exciton diffusion coeffcient (confusingly)
 Nc = device.Nc;             % Conduction band effective density of states
 Nv = device.Nv;             % Valence band effective density of states
-c_max = device.c_max;       % Cation density upper limit
-a_max = device.a_max;       % Anion density upper limit
 gradNc = device.gradNc;     % Conduction band effective density of states gradient
 gradNv = device.gradNv;     % Valence band effective density of states gradient
 gradEA = device.gradEA;     % Electron Affinity gradient
@@ -96,34 +92,21 @@ epp = device.epp;           % Dielectric constant
 epp_factor = par.epp_factor;      % Maximum dielectric constant (for normalisation)
 B = device.B;               % Radiative recombination rate coefficient
 ni = device.ni;             % Intrinsic carrier density
-nipi = device.nipi;
-nipi2 = device.nipi2;
 taun = device.taun;         % Electron SRH time constant
 taup = device.taup;         % Electron SRH time constant
 taun_vsr = device.taun_vsr; % Electron SRH time constant- volumetric interfacial surface recombination scheme
 taup_vsr = device.taup_vsr; % Electron SRH time constant- volumetric interfacial surface recombination scheme
-taun_vsr2 = device.taun_vsr2; % Electron SRH time constant- volumetric interfacial surface recombination scheme
-taup_vsr2 = device.taup_vsr2; % Electron SRH time constant- volumetric interfacial surface recombination scheme
 nt = device.nt;             % SRH electron trap constant
-nt1 = device.nt1;             % SRH hole trap constant
-nt2 = device.nt2;             % SRH electron trap constant
 pt = device.pt;             % SRH hole trap constant
-pt1 = device.pt1;             % SRH hole trap constant
-pt2 = device.pt2;             % SRH hole trap constant
+kex = device.kex;           % Exciton recombination rate
 NA = device.NA;             % Acceptor doping density
 ND = device.ND;             % Donor doping density
-% Set up counter ion density arrays
-switch N_ionic_species
-    case 0                  % Nani, Ncat, a, and c set to zero for Poisson
-        Ncat = zeros(1, length(x_sub));
-        Nani = zeros(1, length(x_sub));
-    case 1                  % Nani and a both set to zero for Poisson
-        Ncat = device.Ncat;
-        Nani = zeros(1, length(x_sub));
-    case 2
-        Ncat = device.Ncat;
-        Nani = device.Nani;
-end
+ksep0 = device.ksep0;
+gamma = device.gamma;
+g0 = device.g0;
+%krec_CT = par.krec_CT;
+%ksep_CT = par.ksep_CT;
+
 xprime_n = device.xprime_n;         % Translated x co-ordinates for interfaces
 xprime_p = device.xprime_p;         % Translated x co-ordinates for interfaces
 sign_xn = device.sign_xn;           % 1 if xn increasing, -1 if decreasing wrt x
@@ -131,15 +114,6 @@ sign_xp = device.sign_xp;           % 1 if xp increasing, -1 if decreasing wrt x
 alpha0_xn = device.alpha0_xn;       % alpha0_xn is alpha for F = 0 reference to xprime_n
 beta0_xp = device.beta0_xp;         % beta0_xp is beta for F = 0 referenced to xprime_p
 
-xprime_n2 = device.xprime_n2;         % Translated x co-ordinates for interfaces
-xprime_p2 = device.xprime_p2;         % Translated x co-ordinates for interfaces
-sign_xn2 = device.sign_xn2;           % 1 if xn increasing, -1 if decreasing wrt x
-sign_xp2 = device.sign_xp2;           % 1 if xp increasing, -1 if decreasing wrt x
-alpha0_xn2 = device.alpha0_xn2;       % alpha0_xn is alpha for F = 0 reference to xprime_n
-beta0_xp2 = device.beta0_xp2;         % beta0_xp is beta for F = 0 referenced to xprime_p
-
-z_c = par.z_c;
-z_a = par.z_a;
 n0_l = par.n0_l;
 n0_r = par.n0_r;
 p0_l = par.p0_l;
@@ -149,20 +123,15 @@ sp_l = par.sp_l;
 sn_r = par.sn_r;
 sp_r = par.sp_r;
 Rs = par.Rs;
-gamma = par.gamma;          % Blakemore approximation coefficient, 0 for Boltzmann stats
+gamma_BM = par.gamma_BM;          % Blakemore approximation coefficient, 0 for Boltzmann stats
 
 %% Switches and accelerator coefficients
 mobset = par.mobset;        % Electronic carrier transport switch
-mobseti = par.mobseti;      % Ionic carrier transport switch
-K_c = par.K_c;              % Cation transport rate multiplier
-K_a = par.K_a;              % Anion transport rate multiplier
 radset = par.radset;        % Radiative recombination switch
 SRHset = par.SRHset;        % SRH recombination switch
 vsr_zone = device.vsr_zone;
-vsr_zone_2 = device.vsr_zone_2;
 srh_zone = device.srh_zone;
 Rs_initial = par.Rs_initial;
-Field_switch = dev.Field_switch;
 
 %% Generation
 g1_fun = fun_gen(par.g1_fun_type);
@@ -170,6 +139,7 @@ g2_fun = fun_gen(par.g2_fun_type);
 gxt1 = 0;
 gxt2 = 0;
 g = 0;
+g_ex = 0;
 gx1 = par.gx1;
 gx2 = par.gx2;
 int1 = par.int1;
@@ -205,13 +175,12 @@ J = 0;
 
 %% Solver variables
 i = 1;
-V = 0; n = 0; p = 0; a = 0; c = 0;
-dVdx = 0; dndx = 0; dpdx = 0; dadx = 0; dcdx = 0;
-F_V = 0; F_n = 0; F_p = 0; F_c = 0; F_a = 0;
-S_V = 0; S_n = 0; S_p = 0; S_c = 0; S_a = 0;
-r_rad = 0; r_srh = 0; r_vsr = 0; r_vsr_2 = 0; r_np = 0;
+V = 0; n = 0; p = 0; ex = 0; 
+dVdx = 0; dndx = 0; dpdx = 0; dexdx = 0; 
+F_V = 0; F_n = 0; F_p = 0; F_ex = 0; 
+S_V = 0; S_n = 0; S_p = 0; S_ex = 0; 
+r_rad = 0; r_srh = 0; r_vsr = 0; r_bi = 0; r_np = 0;
 alpha = 0; beta = 0;
-alpha2 = 0; beta2 = 0;
 G_n = 1;    % Diffusion enhancement prefactor electrons
 G_p = 1;    % Diffusion enhancement prefactor holes
 
@@ -275,17 +244,15 @@ end
         V = u_maxvar(1);
         n = u_maxvar(2);
         p = u_maxvar(3);
-        c = u_maxvar(4);
-        a = u_maxvar(5);
+        ex = u_maxvar(4);
         dVdx = dudx_maxvar(1);
         dndx = dudx_maxvar(2);
         dpdx = dudx_maxvar(3);
-        dcdx = dudx_maxvar(4);
-        dadx = dudx_maxvar(5);
+        dexdx = dudx_maxvar(4);
         
         % Diffusion enhancement prefactors (gamma = 0 for Boltz)
-        G_n = Nc(i)/(Nc(i) - gamma*n);
-        G_p = Nv(i)/(Nv(i) - gamma*p);
+        G_n = Nc(i)/(Nc(i) - gamma_BM*n);
+        G_p = Nv(i)/(Nv(i) - gamma_BM*p);
         
         %% Equation editor
         % Time-dependence pre-factor (pre-allocated above)
@@ -293,44 +260,43 @@ end
         C_V = 0;
         C_n = 1;
         C_p = 1;
-        C_c = 1;
-        C_a = 1;
-        C = [C_V; C_n; C_p; C_c; C_a];
+        C_ex = 1;
+        C = [C_V; C_n; C_p; C_ex];
         
         % Flux terms
         F_V = (epp(i)/epp_factor)*dVdx;
         F_n = mu_n(i)*n*(-dVdx + gradEA(i)) + (G_n*mu_n(i)*kB*T*(dndx - ((n/Nc(i))*gradNc(i))));
         F_p = mu_p(i)*p*(dVdx - gradIP(i)) + (G_p*mu_p(i)*kB*T*(dpdx - ((p/Nv(i))*gradNv(i))));
-        F_c = mu_c(i)*(z_c*c*dVdx + kB*T*(dcdx + (c*(dcdx/(c_max(i) - c)))));
-        F_a = mu_a(i)*(z_a*a*dVdx + kB*T*(dadx + (a*(dadx/(a_max(i) - a)))));
-        F = [F_V; mobset*F_n; mobset*F_p; mobseti*K_c*F_c; mobseti*K_a*F_a];
+        F_ex = (mu_ex(i)*(dexdx));
+        F = [F_V; mobset*F_n; mobset*F_p; mobset*F_ex];
         
         % Electron and hole recombination
         % Radiative
-        r_rad = radset*B(i)*(n*p - ni(i)^2);
+        r_rad = radset*kex(i)*ex;
+        r_bi = radset*B(i)*(n*p - ni(i)^2);
         % Bulk SRH
         r_srh = SRHset*srh_zone(i)*((n*p - ni(i)^2)/(taun(i)*(p + pt(i)) + taup(i)*(n + nt(i))));
         % Volumetric surface recombination
         alpha = (sign_xn(i)*q*dVdx/(kB*T)) + alpha0_xn(i);
         beta = (sign_xp(i)*q*-dVdx/(kB*T)) + beta0_xp(i);
-        alpha2 = (sign_xn2(i)*q*dVdx/(kB*T)) + alpha0_xn2(i);
-        beta2 = (sign_xp2(i)*q*-dVdx/(kB*T)) + beta0_xp2(i);
         %'Normal' surface recombination of perovskite holes with BHJ e-
-        r_vsr = SRHset*vsr_zone(i)*((n*exp(-alpha*xprime_n(i))*p*exp(-beta*xprime_p(i)) - nt1(i)*pt1(i))...
-            /(taun_vsr(i)*(p*exp(-beta*xprime_p(i)) + pt1(i)) + taup_vsr(i)*(n*exp(-alpha*xprime_n(i)) + nt1(i))));
-        %For BHJ case where also can have perovskite e- with BHJ holes
-        r_vsr_2 = SRHset*vsr_zone_2(i)*((n*exp(-alpha2*xprime_n2(i))*p*exp(-beta2*xprime_p2(i)) - nt2(i)*pt2(i))...
-            /(taun_vsr2(i)*(p*exp(-beta2*xprime_p2(i)) + pt2(i)) + taup_vsr2(i)*(n*exp(-alpha2*xprime_n2(i)) + nt2(i))));
+        r_vsr = SRHset*vsr_zone(i)*((n*exp(-alpha*xprime_n(i))*p*exp(-beta*xprime_p(i)) - nt(i)*pt(i))...
+            /(taun_vsr(i)*(p*exp(-beta*xprime_p(i)) + pt(i)) + taup_vsr(i)*(n*exp(-alpha*xprime_n(i)) + nt(i))));
         % Total electron and hole recombination
-        r_np = r_rad + r_srh + r_vsr + r_vsr_2;
+        r_np = r_bi + r_srh + r_vsr;
+        
+        if g == 0
+            g_ex = 0;
+        else
+            g_ex = g0(i)*ksep0(i)*exp(gamma(i)*dVdx)*ex;
+        end
         
         % Source terms
-        S_V = (1/(epp_factor*epp0))*(-n + p - NA(i) + ND(i) + z_a*a + z_c*c - z_a*Nani(i) - z_c*Ncat(i));
-        S_n = g - r_np;
-        S_p = g - r_np;
-        S_c = 0;
-        S_a = 0;
-        S = [S_V; S_n; S_p; S_c; S_a];
+        S_V = (1/(epp_factor*epp0))*(-n + p - NA(i) + ND(i));
+        S_n = g_ex - r_np;
+        S_p = g_ex - r_np;
+        S_ex = g - g_ex - r_rad;
+        S = [S_V; S_n; S_p; S_ex];
         
         % Remove unused variables - faster and tidier than using conditional
         % statements
@@ -352,15 +318,13 @@ end
             u0_ana = [(x/xmesh(end))*Vbi;
                 n0_l*exp((x*(log(n0_r)-log(n0_l)))/par.dcum0(end));
                 p0_l*exp((x*(log(p0_r)-log(p0_l)))/par.dcum0(end));
-                dev.Ncat(i);
-                dev.Nani(i);];
+                0;];
         else
             % Multi-layered
             u0_ana = [(x/xmesh(end))*Vbi;
                 dev.n0(i);
                 dev.p0(i);
-                dev.Ncat(i);
-                dev.Nani(i);];
+                0;];
         end
         u0_ana = u0_ana(1:N_variables);
         
@@ -398,10 +362,8 @@ end
         n_r = ur_maxvar(2);
         p_l = ul_maxvar(3);
         p_r = ur_maxvar(3);
-        c_l = ul_maxvar(4);
-        c_r = ur_maxvar(4);
-        a_l = ul_maxvar(5);
-        a_r = ur_maxvar(5);
+        ex_l = ul_maxvar(4);
+        ex_r = ur_maxvar(4);
         
         switch par.V_fun_type
             case 'constant'
@@ -426,11 +388,9 @@ end
         Pl = [-V_l;
             mobset*(-sn_l*(n_l - n0_l));
             mobset*(-sp_l*(p_l - p0_l));
-            0;
             0;];
         
         Ql = [0;
-            1;
             1;
             1;
             1;];
@@ -438,11 +398,9 @@ end
         Pr = [-V_r+Vbi-Vapp-Vres;
             mobset*(sn_r*(n_r - n0_r));
             mobset*(sp_r*(p_r - p0_r));
-            0;
             0;];
         
         Qr = [0;
-            1;
             1;
             1;
             1;];

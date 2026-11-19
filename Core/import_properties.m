@@ -52,8 +52,6 @@ par.Phi_EA = import_single_property(par.Phi_EA, T, {'Phi_EA', 'EA'}, start_row, 
 par.Phi_IP = import_single_property(par.Phi_IP, T, {'Phi_IP', 'IP'}, start_row, end_row);
 % SRH Trap energy
 par.Et = import_single_property(par.Et, T, {'Et', 'Et_bulk'}, start_row, end_row);
-% SRH Trap energy 2
-par.Et2 = import_single_property(par.Et2, T, {'Et2', 'Et2_bulk'}, start_row, end_row);
 % Equilibrium Fermi energy array
 if strcmp(layer_type{1}, 'electrode')
     EF0 = import_single_property(par.EF0, T, {'EF0', 'E0'}, 1, length(layer_type));
@@ -67,52 +65,42 @@ end
 par.Nc = import_single_property(par.Nc, T, {'Nc', 'Ncb', 'NC', 'NCB'}, start_row, end_row);
 % Valence band effective density of states
 par.Nv = import_single_property(par.Nv, T, {'Nv', 'Nvb', 'NV', 'NVB'}, start_row, end_row);
-% Intrinsic anion density
-par.Nani = import_single_property(par.Nani, T, {'Nani'}, start_row, end_row);
-% Intrinsic cation density
-par.Ncat = import_single_property(par.Ncat, T, {'Ncat', 'Nion'}, start_row, end_row);
-% Limiting density of anion states
-par.a_max = import_single_property(par.a_max, T, {'a_max', 'amax', 'DOSani'}, start_row, end_row);
-% Limiting density of cation states
-par.c_max = import_single_property(par.c_max, T, {'c_max', 'cmax', 'DOScat'}, start_row, end_row);
 % Electron mobility
 par.mu_n = import_single_property(par.mu_n, T, {'mu_n', 'mun', 'mue', 'mu_e'}, start_row, end_row);
 % Hole mobility
 par.mu_p = import_single_property(par.mu_p, T, {'mu_p', 'mup', 'muh', 'mu_h'}, start_row, end_row);
-% Anion mobility
-par.mu_a = import_single_property(par.mu_a, T, {'mu_a', 'mua',  'mu_ani', 'muani'}, start_row, end_row);
-% Cation mobility
-par.mu_c = import_single_property(par.mu_c, T, {'mu_c', 'muc',  'mu_cat', 'mucat'}, start_row, end_row);
+% Exciton mobility
+par.L_ex = import_single_property(par.L_ex, T, {'L_ex'}, start_row, end_row);
 % Relative dielectric constant
 par.epp = import_single_property(par.epp, T, {'epp', 'eppr'}, start_row, end_row);
 % Uniform volumetric generation rate
 par.g0 = import_single_property(par.g0, T, {'g0', 'G0'}, start_row, end_row);
 % Band-to-band recombination coefficient
 par.B = import_single_property(par.B, T, {'B', 'krad', 'kbtb'}, start_row, end_row);
+% Exciton recombination rate
+par.kex = import_single_property(par.kex, T, {'kex'}, start_row, end_row);
 % Electron SRH time constant
 par.taun = import_single_property(par.taun, T, {'taun', 'taun_SRH'}, start_row, end_row);
 % Hole SRH time constant
 par.taup = import_single_property(par.taup, T, {'taup', 'taup_SRH'}, start_row, end_row);
+% ksep0
+par.ksep0 = import_single_property(par.ksep0, T, {'ksep0'}, start_row, end_row);
+% ksep0
+par.gamma = import_single_property(par.gamma, T, {'gamma'}, start_row, end_row);
 % Electron and hole surface recombination velocities
 if strcmp(layer_type{1}, 'electrode')
     sn = import_single_property(par.sn, T, {'sn'}, 1, length(layer_type));
-    sn2 = import_single_property(par.sn2, T, {'sn2'}, 1, length(layer_type));
     par.sn = sn(start_row:end_row);
-    par.sn2 = sn2(start_row:end_row);
     par.sn_l = sn(1);
     par.sn_r = sn(end);
 
     sp = import_single_property(par.sp, T, {'sp'}, 1, length(layer_type));
-    sp2 = import_single_property(par.sp, T, {'sp2'}, 1, length(layer_type));
     par.sp = sp(start_row:end_row);
-    par.sp2 = sp2(start_row:end_row);
     par.sp_l = sp(1);
     par.sp_r = sp(end);
 else
     par.sn = import_single_property(par.sn, T, {'sn'}, start_row, end_row);
     par.sp = import_single_property(par.sp, T, {'sp'}, start_row, end_row);
-    par.sn2 = import_single_property(par.sn2, T, {'sn2'}, start_row, end_row);
-    par.sp2 = import_single_property(par.sp2, T, {'sp2'}, start_row, end_row);
 end
 
 par.optical_model = import_single_property(par.optical_model, T, {'optical_model', 'OM'}, 1, 1);
@@ -120,8 +108,6 @@ par.optical_model = import_single_property(par.optical_model, T, {'optical_model
 par.side = import_single_property(par.side, T, {'side'}, 1, 1);
 % Spatial mesh
 par.xmesh_type = import_single_property(par.xmesh_type, T, {'xmesh_type'}, 1, 1);
-% Number of ionic species
-par.N_ionic_species = import_single_property(par.N_ionic_species, T, {'N_ionic_species'}, 1, 1);
 % Layer colours
 Red = import_single_property(par.layer_colour(:,1)', T, {'Red'}, start_row, end_row);
 Green = import_single_property(par.layer_colour(:,2)', T, {'Green'}, start_row, end_row);

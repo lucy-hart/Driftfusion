@@ -42,7 +42,7 @@ classdef distro_fun
                     
                 case 'Blakemore'
                     eta_n = (Efn-Ec)./kT;
-                    n = Nc.*(1./(exp(-eta_n) + par.gamma));
+                    n = Nc.*(1./(exp(-eta_n) + par.gamma_BM));
                     
                 case 'Boltz'
                     n = Nc.*exp((Efn-Ec)./kT);
@@ -76,7 +76,7 @@ classdef distro_fun
                     
                 case 'Blakemore'
                     eta_p = (Ev - Efp)./kT;
-                    p = Nv.*(1./(exp(-eta_p) + par.gamma));
+                    p = Nv.*(1./(exp(-eta_p) + par.gamma_BM));
                     
                 case 'Boltz'
                     p = Nv.*exp((Ev-Efp)./kT);

@@ -12,7 +12,7 @@ classdef dfana
     %
     %% Start code
     methods (Static)
-        function [u,t,x,par,dev,n,p,a,c,V] = splitsol(sol)
+        function [u,t,x,par,dev,n,p,ex,V] = splitsol(sol)
             % splits solution into useful outputs
             u = sol.u;
             t = sol.t(1:size(u,1));
@@ -24,33 +24,13 @@ classdef dfana
             V = u(:,:,1);
             n = u(:,:,2);
             p = u(:,:,3);
-
-            switch par.N_ionic_species
-                case 0
-                    c = zeros(length(t), length(x));
-                    a = zeros(length(t), length(x));
-                    dev.Ncat = zeros(1, length(x));
-                    dev.Nani = zeros(1, length(x));
-                    par.dev.Ncat = zeros(1, length(x));
-                    par.dev.Nani = zeros(1, length(x));
-                    par.dev_sub.Ncat = zeros(1, length(x) - 1);
-                    par.dev_sub.Nani = zeros(1, length(x) - 1);
-                case 1
-                    c = u(:,:,4);
-                    a = zeros(length(t), length(x));
-                    dev.Nani = zeros(1, length(x));
-                    par.dev.Nani = zeros(1, length(x));
-                    par.dev_sub.Nani = zeros(1, length(x) - 1);
-                case 2
-                    c = u(:,:,4);
-                    a = u(:,:,5);
-            end
+            ex = u(:,:,4);
         end
 
         function [Ecb, Evb, Efn, Efp] = calcEnergies(sol)
             % u is the solution structure
             % Simple structure names
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [~,~,~,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
             Ecb = dev.Phi_EA-V;                                 % Conduction band potential
             Evb = dev.Phi_IP-V;                                 % Valence band potential
@@ -70,8 +50,8 @@ classdef dfana
                     Efp = Efp-V;
 
                 case 'Blakemore'
-                    Efn = real(Ecb + (par.kB*par.T/par.q)*log(n./(dev.Nc - par.gamma*n)));
-                    Efp = real(Evb - (par.kB*par.T/par.q)*log(p./(dev.Nv - par.gamma*p)));
+                    Efn = real(Ecb + (par.kB*par.T/par.q)*log(n./(dev.Nc - par.gamma_BM*n)));
+                    Efp = real(Evb - (par.kB*par.T/par.q)*log(p./(dev.Nv - par.gamma_BM*p)));
 
                 case 'Boltz'
                     Efn = real(Ecb + (par.kB*par.T/par.q)*log(n./dev.Nc));        % Electron quasi-Fermi level
@@ -80,36 +60,48 @@ classdef dfana
 
         end
 
+        function Gex = calcGex(sol, mesh_option)
+            [~,t,~,par,~,~,~,ex,~] = dfana.splitsol(sol);
+            switch mesh_option
+                case "whole"
+                    dev = par.dev;
+                    FV = dfana.calcF(sol, "whole");
+                    % [~,~,g_sub] = dfana.calcg(sol);
+                    % x_sub = par.x_sub;
+                    % g = interp1(x_sub, g_sub', par.xx, 'spline', 'extrap')';
+                case "sub"
+                    dev = par.dev_sub;
+                    FV = dfana.calcF(sol, "sub");
+                    ex = getvar_sub(ex);
+                    % [~,~,g] = dfana.calcg(sol);
+            end                        
+            ksep0_ar = repmat(dev.ksep0, length(t), 1);
+            gamma_ar = repmat(dev.gamma, length(t), 1);
+            Gex = ksep0_ar.*exp(-gamma_ar.*FV).*ex;
+        end
+
         function [J, j, x] = calcJ(sol)
             % Current, J and flux, j calculation from continuity equations
             % obtain SOL components for easy referencing
-            [u,t,xmesh,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [~,t,~,par,~,n,p,~,~] = dfana.splitsol(sol);
 
             n_sub = getvar_sub(n);
             p_sub = getvar_sub(p);
-            a_sub = getvar_sub(a);
-            c_sub = getvar_sub(c);
 
             x = par.x_sub;
-            [~,~,g] = dfana.calcg(sol);
+            gex = dfana.calcGex(sol,"sub");
 
             [~, dndt] = gradient(n_sub, x, t);
             [~, dpdt] = gradient(p_sub, x, t);
-            [~, dadt] = gradient(a_sub, x, t);
-            [~, dcdt] = gradient(c_sub, x, t);
 
             % Recombination
             r = dfana.calcr(sol, "sub");
 
-            djndx = -dndt + g - r.tot;
-            djpdx = -dpdt + g - r.tot;
-            djadx = -dadt;                  % Add source terms as necessary
-            djcdx = -dcdt;                  % Add source terms as necessary
+            djndx = -dndt + gex - r.tot;
+            djpdx = -dpdt + gex - r.tot;
 
             deltajn = cumtrapz(x, djndx, 2);
             deltajp = cumtrapz(x, djpdx, 2);
-            deltaja = cumtrapz(x, djadx, 2);
-            deltajc = cumtrapz(x, djcdx, 2);
 
             %% Currents from the boundaries
             jn_l = -par.sn_l*(n(:, 1) - par.n0_l);
@@ -117,12 +109,6 @@ classdef dfana
 
             jp_l = -par.sp_l*(p(:, 1) - par.p0_l);
             jp_r = par.sp_r*(p(:, end) - par.p0_r);
-
-            jc_l = 0;
-            jc_r = 0;
-
-            ja_l = 0;
-            ja_r = 0;
 
             % Calculate total electron and hole currents from fluxes
             % Use the minority carrier flux as the boundary condition
@@ -155,14 +141,9 @@ classdef dfana
                 j.p = jp_l + deltajp;
             end
 
-            j.c = jc_l + deltajc;
-            j.a = ja_l + deltaja;
-
             % Apply switches and accelerators
             j.n = par.mobset*j.n;
             j.p = par.mobset*j.p;
-            j.c = par.mobseti*par.K_c*j.c;
-            j.a = par.mobseti*par.K_a*j.a;
 
             % displacement flux
             FV_sub = dfana.calcF(sol, "sub");
@@ -172,16 +153,14 @@ classdef dfana
 
             J.n = j.n*-par.e;
             J.p = j.p*par.e;
-            J.c = j.c*par.z_c*par.e;
-            J.a = j.a*par.z_a*par.e;
             J.disp = j.disp*par.e;
 
             % Total current
-            J.tot = J.n + J.p + J.a + J.c + J.disp;
+            J.tot = J.n + J.p + J.disp;
         end
 
         function [g1, g2, g] = calcg(sol)
-            [~,tmesh,~,par,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,tmesh,~,par,~,~,~,~,~] = dfana.splitsol(sol);
             %% Generation function
             switch par.g1_fun_type
                 case 'constant'
@@ -199,6 +178,7 @@ classdef dfana
                     g2 = g2_fun(par.g2_fun_arg, tmesh')*par.gx2;
             end
             g = g1 + g2;
+
         end
         
         function Pin = calcPin(sol)
@@ -220,7 +200,7 @@ classdef dfana
             % obtain SOL components for easy referencing
             % MESH_OPTION = "whole" for input mesh or "sub" for subinetrval
             % mesh
-            [u,t,x_input,par,~,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x_input,par,~,n,p,~,V] = dfana.splitsol(sol);
 
             switch mesh_option
                 case "whole"
@@ -234,18 +214,15 @@ classdef dfana
                     n = getvar_sub(u(:,:,2));
                     p = getvar_sub(u(:,:,3));
             end
-
             dVdx = zeros(length(t), length(x));
             for i=1:length(t)
                 [~, dVdx(i,:)] = pdeval(0, x_input, V(i,:), x);
             end
             vsr_zone = repmat(dev.vsr_zone, length(t), 1);
-            vsr_zone_2 = repmat(dev.vsr_zone_2, length(t), 1);
             srh_zone = repmat(dev.srh_zone, length(t), 1);
 
             xprime_n = dev.xprime_n;
             xprime_p = dev.xprime_p;
-            nipi = dev.nipi;
             sign_xn = repmat(dev.sign_xn, length(t), 1);    % 1 if xn increasing, -1 if decreasing wrt x
             sign_xp = repmat(dev.sign_xp, length(t), 1);    % 1 if xp increasing, -1 if decreasing wrt x
             alpha0_xn = repmat(dev.alpha0_xn, length(t), 1);
@@ -253,17 +230,6 @@ classdef dfana
 
             alpha_xn = (sign_xn.*par.q.*dVdx./(par.kB*par.T)) + alpha0_xn;
             beta_xp = (sign_xp.*par.q.*-dVdx./(par.kB*par.T)) + beta0_xp;
-
-            xprime_n2 = dev.xprime_n2;
-            xprime_p2 = dev.xprime_p2;
-            nipi2 = dev.nipi2;
-            sign_xn2 = repmat(dev.sign_xn2, length(t), 1);    % 1 if xn increasing, -1 if decreasing wrt x
-            sign_xp2 = repmat(dev.sign_xp2, length(t), 1);    % 1 if xp increasing, -1 if decreasing wrt x
-            alpha0_xn2 = repmat(dev.alpha0_xn2, length(t), 1);
-            beta0_xp2 = repmat(dev.beta0_xp2, length(t), 1);
-
-            alpha_xn2 = (sign_xn2.*par.q.*dVdx./(par.kB*par.T)) + alpha0_xn2;
-            beta_xp2 = (sign_xp2.*par.q.*-dVdx./(par.kB*par.T)) + beta0_xp2;
 
             % Band-to-band
             r.btb = dev.B.*(n.*p - dev.ni.^2);
@@ -272,67 +238,8 @@ classdef dfana
                 ./(dev.taun.*(p+dev.pt) + dev.taup.*(n+dev.nt));
             % Volumetric surface SRH
             ns = n.*exp(-alpha_xn.*xprime_n); % Projected electron surface density
-            ps = p.*exp(-beta_xp.*xprime_p);  % Projected hole surface density
-            ns2 = n.*exp(-alpha_xn2.*xprime_n2); % Projected electron surface density
-            ps2 = p.*exp(-beta_xp2.*xprime_p2);  % Projected hole surface density 
-            r.vsr = vsr_zone.*(ns.*ps - dev.nt1.*dev.pt1)...
-                ./(dev.taun_vsr.*(ps + dev.pt1) + dev.taup_vsr.*(ns + dev.nt1));
-            r.vsr2 = vsr_zone_2.*(ns2.*ps2 - dev.nt2.*dev.pt2)...
-                ./(dev.taun_vsr2.*(ps2 + dev.pt2) + dev.taup_vsr2.*(ns2 + dev.nt2));
-            % System boundary surface recombination i.e. minority carrier
-            % currents
-            
-            % Total
-            r.tot = r.btb + r.srh + r.vsr + r.vsr2;
-            
-        end
-        
-        function [r, ns, ps, alpha_xn, beta_xp] = calcabsr(sol, mesh_option)
-            % Calculate the recombination rate on i-half mesh
-            % obtain SOL components for easy referencing
-            % MESH_OPTION = "whole" for input mesh or "sub" for subinetrval
-            % mesh
-            [u,t,x_input,par,~,n,p,a,c,V] = dfana.splitsol(sol);
-
-            switch mesh_option
-                case "whole"
-                    dev = par.dev;
-                    x = x_input;
-                    n = u(:,:,2);
-                    p = u(:,:,3);
-                case "sub"
-                    dev = par.dev_sub;
-                    x = par.x_sub;
-                    n = getvar_sub(u(:,:,2));
-                    p = getvar_sub(u(:,:,3));
-            end
-
-            dVdx = zeros(length(t), length(x));
-            for i=1:length(t)
-                [~, dVdx(i,:)] = pdeval(0, x_input, V(i,:), x);
-            end
-            vsr_zone = repmat(dev.vsr_zone, length(t), 1);
-            srh_zone = repmat(dev.srh_zone, length(t), 1);
-
-            xprime_n = dev.xprime_n;
-            xprime_p = dev.xprime_p;
-            sign_xn = repmat(dev.sign_xn, length(t), 1);    % 1 if xn increasing, -1 if decreasing wrt x
-            sign_xp = repmat(dev.sign_xp, length(t), 1);    % 1 if xp increasing, -1 if decreasing wrt x
-            alpha0_xn = repmat(dev.alpha0_xn, length(t), 1);
-            beta0_xp = repmat(dev.beta0_xp, length(t), 1);
-
-            alpha_xn = (sign_xn.*par.q.*dVdx./(par.kB*par.T)) + alpha0_xn;
-            beta_xp = (sign_xp.*par.q.*-dVdx./(par.kB*par.T)) + beta0_xp;
-
-            % Band-to-band
-            r.btb = dev.B.*(n.*p);
-            % Bulk SRH
-            r.srh = srh_zone.*(n.*p)...
-                ./(dev.taun.*(p+dev.pt) + dev.taup.*(n+dev.nt));
-            % Volumetric surface SRH
-            ns = n.*exp(-alpha_xn.*xprime_n); % Projected electron surface density
-            ps = p.*exp(-beta_xp.*xprime_p);  % Projected hole surface density
-            r.vsr = vsr_zone.*(ns.*ps)...
+            ps = p.*exp(-beta_xp.*xprime_p);  % Projected hole surface density 
+            r.vsr = vsr_zone.*(ns.*ps - dev.nt.*dev.pt)...
                 ./(dev.taun_vsr.*(ps + dev.pt) + dev.taup_vsr.*(ns + dev.nt));
             % System boundary surface recombination i.e. minority carrier
             % currents
@@ -340,12 +247,12 @@ classdef dfana
             % Total
             r.tot = r.btb + r.srh + r.vsr;
             
-        end
+        end        
 
         function j_surf_rec = calcj_surf_rec(sol)
             % Calculates the absolute surface recombination flux for system
             % boundaries.
-            [u,t,x_input,par,~,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x_input,par,~,n,p,~,V] = dfana.splitsol(sol);
             
             %% Absolute fluxes at the boundaries
             [~, j, ~] = dfana.calcJ(sol);
@@ -384,7 +291,7 @@ classdef dfana
         end
         
         function j_surf_rec = calcj_surf_rec_lucy(sol)
-            [u,t,x_input,par,~,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x_input,par,~,n,p,~,V] = dfana.splitsol(sol);
             [~, j, ~] = dfana.calcJ(sol);
             
             jn_l = j.n(:,1);
@@ -396,7 +303,7 @@ classdef dfana
             for i = 1:length(t)
             j_surf_rec.l(i) = jn_l(i);
             j_surf_rec.r(i) = jp_r(i);
-            j_surf_rec.tot(i) = abs(j_surf_rec.l(i))+abs(j_surf_rec.r(i));%+2*j_gen(1);               
+            j_surf_rec.tot(i) = -(j_surf_rec.l(i)+j_surf_rec.r(i));%+2*j_gen(1);               
             end
             
         end
@@ -406,7 +313,7 @@ classdef dfana
             % NOTE: UNRELIABLE FOR TOTAL CURRENT as errors in the calculation of the
             % spatial gradients mean that the currents do not cancel properly
             % obtain SOL components for easy referencing
-            [~,t,x,par,~,n,p,a,c,V] = dfana.splitsol(sol);
+            [~,t,x,par,~,n,p,~,V] = dfana.splitsol(sol);
             xout = par.x_sub;
             dev = par.dev_sub;
 
@@ -414,8 +321,6 @@ classdef dfana
             eppmat = dev.epp;
             mu_n_mat = dev.mu_n;
             mu_p_mat = dev.mu_p;
-            mu_cat = dev.mu_c;
-            mu_ani = dev.mu_a;
             gradEA_mat = dev.gradEA;
             gradIP_mat = dev.gradIP;
             gradNc_mat = dev.gradNc;
@@ -426,14 +331,10 @@ classdef dfana
             V_sub = zeros(length(t), length(xout));
             n_sub = zeros(length(t), length(xout));
             p_sub = zeros(length(t), length(xout));
-            a_sub = zeros(length(t), length(xout));
-            c_sub = zeros(length(t), length(xout));
 
             dVdx = zeros(length(t), length(xout));
             dndx = zeros(length(t), length(xout));
             dpdx = zeros(length(t), length(xout));
-            dadx = zeros(length(t), length(xout));
-            dcdx = zeros(length(t), length(xout));
 
             %% Avoid PDEVAL for faster calculation
             % Obtain variables and gradients on sub-interval mesh
@@ -441,14 +342,10 @@ classdef dfana
                 V_sub(i,:) = 0.5*(V(i, 2:end) + V(i, 1:end-1));
                 n_sub(i,:) = 0.5*(n(i, 2:end) + n(i, 1:end-1));
                 p_sub(i,:) = 0.5*(p(i, 2:end) + p(i, 1:end-1));
-                c_sub(i,:) = 0.5*(c(i, 2:end) + c(i, 1:end-1));
-                a_sub(i,:) = 0.5*(a(i, 2:end) + a(i, 1:end-1));
 
                 dVdx(i,:) = (V(i, 2:end) - V(i, 1:end-1))./(x(2:end) - x(1:end-1));
                 dndx(i,:) = (n(i, 2:end) - n(i, 1:end-1))./(x(2:end) - x(1:end-1));
                 dpdx(i,:) = (p(i, 2:end) - p(i, 1:end-1))./(x(2:end) - x(1:end-1));
-                dcdx(i,:) = (c(i, 2:end) - c(i, 1:end-1))./(x(2:end) - x(1:end-1));
-                dadx(i,:) = (a(i, 2:end) - a(i, 1:end-1))./(x(2:end) - x(1:end-1));
             end
 
             % Diffusion coefficients
@@ -460,8 +357,8 @@ classdef dfana
                     end
 
                 case 'Blakemore'
-                    Dn_mat = mu_n_mat.*par.kB.*par.T.*(Nc_mat./(Nc_mat - par.gamma.*n_sub));
-                    Dp_mat = mu_p_mat.*par.kB.*par.T.*(Nv_mat./(Nv_mat - par.gamma.*p_sub));
+                    Dn_mat = mu_n_mat.*par.kB.*par.T.*(Nc_mat./(Nc_mat - par.gamma_BM.*n_sub));
+                    Dp_mat = mu_p_mat.*par.kB.*par.T.*(Nv_mat./(Nv_mat - par.gamma_BM.*p_sub));
 
                 case 'Boltz'
                     Dn_mat = mu_n_mat*par.kB*par.T;
@@ -474,29 +371,9 @@ classdef dfana
             jdd.pdrift = mu_p_mat.*p_sub.*(-dVdx + gradIP_mat);
             jdd.pdiff = -Dp_mat.*(dpdx - ((p_sub./Nv_mat).*gradNv_mat));
 
-            switch par.N_ionic_species
-                case 0
-                    jdd.cdrift = zeros(length(t), length(xout));
-                    jdd.cdiff = zeros(length(t), length(xout));
-                    jdd.adrift = zeros(length(t), length(xout));
-                    jdd.adiff = zeros(length(t), length(xout));
-                case 1
-                    jdd.cdrift = mu_cat.*c_sub.*-dVdx;
-                    jdd.cdiff = -mu_cat.*par.kB*par.T.*dcdx;
-                    jdd.adrift = zeros(length(t), length(xout));
-                    jdd.adiff = zeros(length(t), length(xout));
-                case 2
-                    jdd.cdrift = mu_cat.*c_sub.*-dVdx;
-                    jdd.cdiff = -mu_cat.*par.kB*par.T.*dcdx;
-                    jdd.adrift = -mu_ani.*a_sub.*-dVdx;
-                    jdd.adiff = -mu_ani.*par.kB*par.T.*dadx;
-            end
-
             % Note these have a negative sign compared with the expressions in DFPDE
             jdd.n = par.mobset*(jdd.ndrift + jdd.ndiff );
             jdd.p = par.mobset*(jdd.pdrift + jdd.pdiff);
-            jdd.a = par.mobseti*(jdd.adrift + jdd.adiff);
-            jdd.c = par.mobseti*(jdd.cdrift + jdd.cdiff);
 
             % Displacement current
             [~, dFdt] = gradient(-dVdx, xout, t);
@@ -504,21 +381,15 @@ classdef dfana
 
             jdd.disp = j.disp;
             % The total flux here includes the sign of the carrier
-            jdd.tot = -jdd.n + jdd.p - jdd.a + jdd.c + jdd.disp;
+            jdd.tot = -jdd.n + jdd.p + jdd.disp;
 
             Jdd.ndrift = jdd.ndrift*par.e;
             Jdd.ndiff = jdd.ndiff*par.e;
             Jdd.pdrift = jdd.pdrift*par.e;
             Jdd.pdiff = jdd.pdiff*par.e;
-            Jdd.adrift = jdd.adrift*par.e;
-            Jdd.adiff = jdd.adiff*par.e;
-            Jdd.cdrift = jdd.cdrift*par.e;
-            Jdd.cdiff = jdd.cdiff*par.e;
 
             Jdd.n = par.e*jdd.n;
             Jdd.p = par.e*jdd.p;
-            Jdd.a = par.e*jdd.a;
-            Jdd.c = par.e*jdd.c;
             Jdd.disp = par.e*jdd.disp;
             Jdd.tot = par.e*jdd.tot;
         end
@@ -527,7 +398,7 @@ classdef dfana
             % Electric field caculation
             % FV = Field calculated from the gradient of the potential
             % Frho = Field calculated from integrated space charge density
-            [u,t,x_whole,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x_whole,par,dev,n,p,~,V] = dfana.splitsol(sol);
 
             switch mesh_option
                 case "whole"
@@ -549,33 +420,27 @@ classdef dfana
 
         function rho = calcrho(sol, mesh_option)
             % Calculates the space charge density
-            [u,t,x,par,dev_in,n_whole,p_whole,a_whole,c_whole,V_whole] = dfana.splitsol(sol);
+            [u,t,x,par,dev_in,n_whole,p_whole,~,~] = dfana.splitsol(sol);
 
             switch mesh_option
                 case "whole"
                     dev = par.dev;
                     n = n_whole;
                     p = p_whole;
-                    a = a_whole;
-                    c = c_whole;
                 case "sub"
                     dev = par.dev_sub;
                     n = getvar_sub(n_whole);
                     p = getvar_sub(p_whole);
-                    a = getvar_sub(a_whole);
-                    c = getvar_sub(c_whole);
             end
 
             NA = repmat(dev.NA, length(t), 1);
             ND = repmat(dev.ND, length(t), 1);
-            Nani = repmat(dev.Nani, length(t), 1);
-            Ncat = repmat(dev.Ncat, length(t), 1);
             % charge density
-            rho = -n + p - NA + ND + par.z_a*a + par.z_c*c - par.z_a*Nani - par.z_c*Ncat;
+            rho = -n + p - NA + ND;
         end
 
         function Vapp = calcVapp(sol)
-            [~,t,~,par,~,~,~,~,~,~] = dfana.splitsol(sol);
+            [~,t,~,par,~,~,~,~,~] = dfana.splitsol(sol);
             switch par.V_fun_type
                 case 'constant'
                     Vapp = ones(1,length(t))*par.V_fun_arg(1);
@@ -673,10 +538,8 @@ classdef dfana
         end
 
         function value = calcPLt(sol)
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-
-            Bmat = dev.B;
-            value = trapz(x,(dev.B.*(n.*p-dev.ni.^2)),2);
+            [u,t,x,par,dev,n,p,ex,V] = dfana.splitsol(sol);
+            value = trapz(x,(dev.kex.*(ex)),2);
         end
 
         function DeltaQFL = calcDeltaQFL(sol)
@@ -696,7 +559,7 @@ classdef dfana
         end
 
         function deltaV = deltaVt(sol, p1, p2)
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             % Calculates the electrostatic potential difference as a function of time
             % between two points P1 and P2
             deltaV = V(:,p1) - V(:,p2);
@@ -704,31 +567,9 @@ classdef dfana
 
         function sigma = calcsigma(sol)
             % calculates the integrated space charge density
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
+            [u,t,x,par,dev,n,p,~,V] = dfana.splitsol(sol);
             rho = dfana.calcrho(sol, "whole");
             sigma = trapz(x, rho, 2);
-        end
-
-        function sigma_ion = calcsigma_ion(sol)
-            % calculates the integrated space charge density
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-            rho_ion = c-a;
-            sigma_ion = trapz(x, rho_ion, 2);
-        end
-
-        function Fion = calcFion(sol)
-           [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-
-           rhoion = c - dev.Ncat - a + dev.Nani;
-           Fion = cumtrapz(x, rhoion, 2)./(dev.epp*par.epp0);
-
-        end
-
-        function Vion = calcVion(sol)
-            [u,t,x,par,dev,n,p,a,c,V] = dfana.splitsol(sol);
-
-            Fion = dfana.calcFion(sol);
-            Vion = -cumtrapz(x, Fion,2);
         end
 
         function [U,Ux] = pdentrp(singular,m,xL,uL,xR,uR,xout)

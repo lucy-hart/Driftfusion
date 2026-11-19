@@ -33,6 +33,7 @@ else
     par.t0 = 0;
 end
 
+sol_ini.par = par;
 sol = df(sol_ini, par);
 
 end

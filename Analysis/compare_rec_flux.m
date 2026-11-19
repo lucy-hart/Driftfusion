@@ -62,13 +62,8 @@ loc = find(int_logical); % interface layer locations
 
 ns = zeros(length(t), length(loc));     % Store time array of each ns in new column
 ps = zeros(length(t), length(loc));     % Store time array of each ps in new column
-ns2 = zeros(length(t), length(loc));     % Store time array of each ns in new column
-ps2 = zeros(length(t), length(loc));     % Store time array of each ps in new column
 R_abrupt = zeros(length(t), length(loc));
-R_abrupt_2 = zeros(length(t), length(loc));
 R_vsr = zeros(length(t), length(loc));
-R_vsr2 = zeros(length(t), length(loc));
-sigma2 = zeros(length(t), length(loc));
 sigma = zeros(length(t), length(loc));
 legstr_R = cell(2*length(loc) + 1, 1);
 legstr_sigma = cell(length(loc) + 1, 1);
@@ -76,8 +71,6 @@ legstr_sigma = cell(length(loc) + 1, 1);
 for i = 1:length(loc)
     sn = par.sn(loc(i));
     sp = par.sp(loc(i));
-    sn2 = par.sn2(loc(i));
-    sp2 = par.sp2(loc(i));
     
     % Check location of interfacial surface carrier densities
     p_L = pcum1(loc(i)-1);
@@ -102,25 +95,19 @@ for i = 1:length(loc)
         elseif i == 1000
             ns(k, i) = n(k, p_R);
             ps(k, i) = p(k, p_L);
-            ns2(k, i) = n(k, p_L);
-            ps2(k, i) = p(k, p_R);
         end
         R_vsr(k, i) = trapz(x_sub(p_L-1:p_R+1), rx.vsr(k, p_L-1:p_R+1), 2);
-        R_vsr2(k, i) = trapz(x_sub(p_L-1:p_R+1), rx.vsr2(k, p_L-1:p_R+1), 2);
     end
 
-    nt1 = par.dev.nt1(cast(par.pcum(i)-1, 'uint32'));
-    pt1 = par.dev.pt1(cast(par.pcum(i)-1, 'uint32'));
-    nt2 = par.dev.nt2(cast(par.pcum(i)-1, 'uint32'));
-    pt2 = par.dev.pt2(cast(par.pcum(i)-1, 'uint32'));
+    nt1 = par.dev.nt(cast(par.pcum(i)-1, 'uint32'));
+    pt1 = par.dev.pt(cast(par.pcum(i)-1, 'uint32'));
     
     R_abrupt(:, i) = (ns(:, i).*ps(:, i) - nt1*pt1)./((1/sn).*(ps(:, i) + pt1) + (1/sp).*(ns(:, i) + nt1));
-    R_abrupt_2(:,i) = (ns2(:, i).*ps2(:, i) - nt2*pt2)./((1/sn2).*(ps2(:, i) + pt2) + (1/sp2).*(ns2(:, i) + nt2));
 
     
     %% Fractional difference
     %sigma(:, i) = ((R_abrupt(:, i) - (R_vsr(:, i))))./(R_abrupt(:, i)); 
-    sigma(:, i) = ((R_abrupt(:, i)+R_abrupt_2(:, i) - (R_vsr(:, i)+R_vsr2(:, i))))./(R_abrupt(:, i)+R_abrupt_2(:, i));    
+    sigma(:, i) = ((R_abrupt(:, i) - (R_vsr(:, i))))./(R_abrupt(:, i));    
         
     if plot_switch
         figure(300)

@@ -1,4 +1,4 @@
-function sol_ill = lightonRs(sol_ini, int1, stable_time, mobseti, Rs, pnts)
+function sol_ill = lightonRs(sol_ini, int1, stable_time, Rs, pnts)
 % A function to switch the light on and record the transient state with a
 % series resistance Rs
 %% Input arguments
@@ -6,7 +6,6 @@ function sol_ill = lightonRs(sol_ini, int1, stable_time, mobseti, Rs, pnts)
 % int1 = Bias light intensity (Suns)
 % stable_time = Stabilisation time - length of the transient. Setting to -stable_time
 % to cycle to stable solution from initial time of stable_time
-% MOBSETI = Ion mobility switch
 % RS = Series resistance - recommended to use Rs = 1e6 for approx open
 % circuit
 % PNTS = Number of time points in the solution
@@ -28,7 +27,6 @@ par_origin = par;
 t_diff = (par.dcum0(end)^2)/(2*par.kB*par.T*min(min(par.mu_n), min(par.mu_p)));
 
 disp('Switching on illumination')
-par.mobseti = 0;
 par.tmesh_type = 1;
 par.tmax = 100*t_diff;
 par.t0 = 0;
@@ -70,7 +68,6 @@ else
     sol_Rs = sol_ill1;
 end
 
-par.mobseti = mobseti;
 % If STABLE_TIME is entered as zero set to default value
 if stable_time == 0
     par.tmax = 10*t_diff;
@@ -91,8 +88,6 @@ if stable_time < 0
     warning('off', 'Driftfusion:verifyStabilization');
     all_stable = verifyStabilization(sol.u, sol.t, 0.7);
 
-    % loop to check ions have reached stable config- if not accelerate ions by
-    % order of mag
     j = 1;
     while any(all_stable) == 0
         disp(['increasing equilibration time, tmax = ', num2str(par.tmax*10^j)]);
@@ -109,7 +104,6 @@ if stable_time < 0
 end
 
 sol_ill = sol;
-sol_ill.par.mobseti = par_origin.mobseti;
 
 disp('LIGHTON_RS complete')
 

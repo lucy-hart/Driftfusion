@@ -19,13 +19,6 @@ function soleq = equilibrate(varargin)
 %% Start code
 if length(varargin) == 1
     par = varargin{1,1};
-    electronic_only = 0;
-elseif length(varargin) == 2
-    par = varargin{1,1};
-    electronic_only = varargin{1,2};
-else
-    par = pc;
-    electronic_only = 0;
 end
 
 tic;    % Start stopwatch
@@ -41,8 +34,6 @@ par_origin = par;
 par.SRHset = 0;
 % Radiative rec could initially be set to zero in addition if required
 par.radset = 1;
-% Start with no ionic carriers
-par.N_ionic_species = 0;
 % Switch off volumetric surface recombination check
 par.vsr_check = 0;
 
@@ -66,7 +57,6 @@ par.Rs = 0;
 
 %% Switch off mobilities
 par.mobset = 0;
-par.mobseti = 0;
 
 %% Initial solution with zero mobility
 disp('Initial solution, zero mobility')
@@ -109,71 +99,9 @@ soleq.el = sol;
 sol_ic = extract_IC(soleq.el, [soleq.el.t(end)*0.7, soleq.el.t(end)]);
 compare_rec_flux(sol_ic, par.RelTol_vsr, par.AbsTol_vsr, 0);
 % Switch VSR check on for future use
-soleq.el.par.vsr_check = 1;
+soleq.el.par.vsr_check = par_origin.vsr_check;
 
 disp('Electronic carrier equilibration complete')
-
-if electronic_only == 0 && par_origin.N_ionic_species > 0
-    %% Equilibrium solutions with ion mobility switched on
-    par.N_ionic_species = par_origin.N_ionic_species;
-
-    % Create temporary solution for appending initial conditions to
-    sol = soleq.el;
-
-    % Start without SRH or series resistance
-    %par.SRHset = 0;
-    par.Rs = 0;
-
-    disp('Closed circuit equilibrium with ions')
-
-    % Take ratio of electron and ion mobilities in the active layer
-    rat_anion = par.mu_n(par.active_layer)/par.mu_a(par.active_layer);
-    rat_cation = par.mu_n(par.active_layer)/par.mu_c(par.active_layer);
-
-    % If the ratio is infinity (ion mobility set to zero) then set the ratio to
-    % zero instead
-    if isnan(rat_anion) || isinf(rat_anion)
-        rat_anion = 0;
-    end
-
-    if isnan(rat_cation) || isinf(rat_cation)
-        rat_cation = 0;
-    end
-
-    par.mobset = 1;
-    par.mobseti = 1;           % Ions are accelerated to reach equilibrium
-    par.K_a = rat_anion;
-    par.K_c = rat_cation;
-    par.tmax = 1e4*t_diff;
-    par.t0 = par.tmax/1e3;
-
-    sol = df(sol, par);
-    all_stable = verifyStabilization(sol.u, sol.t, 0.7);
-
-    % loop to check ions have reached stable config- if not accelerate ions by
-    % order of mag
-    while any(all_stable) == 0
-        disp(['increasing equilibration time, tmax = ', num2str(par.tmax*10^j)]);
-        par.tmax = par.tmax*10;
-        par.t0 = par.tmax/1e6;
-        sol = df(sol, par);
-        all_stable = verifyStabilization(sol.u, sol.t, 0.7);
-    end
-
-    % write solution
-    soleq.ion = sol;
-    % Manually check solution for VSR self-consitency
-    sol_ic = extract_IC(soleq.ion, [soleq.ion.t(end)*0.7, soleq.ion.t(end)]);
-    compare_rec_flux(sol_ic, par.RelTol_vsr, par.AbsTol_vsr, 0);
-    % Reset switches
-    soleq.ion.par.vsr_check = 1;
-    soleq.ion.par.mobseti = 1;
-    soleq.ion.par.K_a = 1;
-    soleq.ion.par.K_c = 1;
-
-    disp('Ionic carrier equilibration complete')
-end
-
 disp('EQUILIBRATION COMPLETE')
 toc
 
