@@ -37,7 +37,7 @@ plot(V(1:num_values), zeros(1,num_values), 'black', 'LineWidth', 1)
 hold off
 V1 = CVsol.par.V_fun_arg(2);
 V2 = CVsol.par.V_fun_arg(3);
-xlim([-2, max([V1, V2])])
+xlim([min([V1, V2]), max([V1, V2])])
 xlabel('Voltage (V)')
 ylim([-10, 10])
 ylabel('Current Density (mAcm^{-2})')
